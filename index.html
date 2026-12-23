@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>다이노 점프 — 실제로 점프해서 선인장을 넘는 웹캠 러너 (Google AI Studio · Gemini)</title>
+<meta name="description" content="웹캠 앞에서 진짜로 점프하고 앉아서 선인장과 새를 피하는 사막 러너 웹 게임. 키보드·터치로도 플레이할 수 있고, Gemini가 테마 코스를 설계하고 달리기 기록을 분석해 코칭합니다. 무료, 설치 없음, 한국어/영어.">
+<meta name="keywords" content="다이노 점프, 웹캠 게임, 점프 게임, 모션 인식 게임, 러너 게임, MediaPipe Pose, 웹 게임, Google AI Studio, Gemini API, AI 게임, webcam game, endless runner">
+<link rel="canonical" href="https://djai32521.github.io/Dino_Jump/">
+<meta property="og:type" content="website">
+<meta property="og:title" content="다이노 점프 — 진짜로 점프하는 웹캠 러너">
+<meta property="og:description" content="몸으로 점프해서 선인장을 넘으세요! Gemini가 코스를 만들고 달리기를 코칭합니다.">
+<meta property="og:url" content="https://djai32521.github.io/Dino_Jump/">
+<meta property="og:image" content="https://djai32521.github.io/Dino_Jump/og.png">
+<meta name="theme-color" content="#ff8a3d">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🌵</text></svg>">
+<link rel="stylesheet" href="styles.css">
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"VideoGame","name":"다이노 점프 (Dino Jump)","url":"https://djai32521.github.io/Dino_Jump/","applicationCategory":"GameApplication","operatingSystem":"Web","inLanguage":["ko","en"],"genre":"Endless runner","offers":{"@type":"Offer","price":"0","priceCurrency":"KRW"},"description":"웹캠 자세 인식(MediaPipe Pose, 선택)으로 실제 점프해 장애물을 넘는 러너. Google AI Studio의 Gemini API가 코스 설계와 코칭을 합니다."}
+</script>
+</head>
+<body>
+<header class="top">
+  <div class="brand"><span class="logo">🌵</span><div><b data-i18n="appName">다이노 점프</b><small data-i18n="tagline">Google AI Studio · Gemini 코치와 달리는 웹캠 러너</small></div></div>
+  <div class="tools">
+    <span id="demoBadge" class="badge" hidden>DEMO</span>
+    <button id="camBtn" class="ghost" data-i18n="camOn">📷 웹캠 점프</button>
+    <button id="soundBtn" class="ghost icon" aria-label="sound">🔊</button>
+    <button id="langBtn" class="ghost" aria-label="language">EN</button>
+    <button id="keyBtn" class="ghost" data-i18n="apiKey">API 키</button>
+  </div>
+</header>
+
+<main class="wrap">
+  <div class="stage" id="stage">
+    <canvas id="cv" aria-label="runner"></canvas>
+    <div class="hud">
+      <span class="pill"><small data-i18n="score">점수</small><b id="hScore">0</b></span>
+      <span class="pill"><small data-i18n="best">최고</small><b id="hBest">0</b></span>
+      <span class="pill"><small>⭐</small><b id="hCoins">0</b></span>
+      <span class="pill mode" id="hMode">⌨️</span>
+    </div>
+    <div class="course" id="hCourse"></div>
+    <video id="cam" playsinline muted hidden></video>
+    <canvas id="skel" width="160" height="120" hidden></canvas>
+    <div id="msg" class="msg" hidden></div>
+    <button id="duckBtn" class="duckBtn" data-i18n="duck">⬇ 숙이기</button>
+
+    <section id="menu" class="overlay">
+      <div class="panel">
+        <div class="kick" data-i18n="kick">AI STUDIO 게임 · 몸으로 하는 사막 러너</div>
+        <h1 data-i18n="heroTitle">진짜로 <em>점프!</em><br>선인장을 넘어라</h1>
+        <p data-i18n="heroSub">웹캠 앞에 서서 제자리 점프를 하면 공룡도 점프, 무릎을 굽혀 앉으면 공룡도 숙여요. 카메라가 없으면 Space·↑ / ↓ 키나 화면 터치로 플레이하세요.</p>
+        <div class="row">
+          <button id="runBtn" class="primary big" data-i18n="run">▶ 키보드로 달리기</button>
+          <button id="runCamBtn" class="ghost big" data-i18n="runCam">📷 웹캠으로 달리기</button>
+        </div>
+        <p class="small" data-i18n="camNote">카메라 영상은 브라우저 안에서만 자세 인식에 쓰이고 어디에도 전송되지 않아요. 몸 전체(어깨~엉덩이)가 화면에 보이도록 1.5~2m 떨어져 서세요.</p>
+      </div>
+    </section>
+    <section id="over" class="overlay" hidden>
+      <div class="panel">
+        <div class="kick" id="overKick"></div>
+        <h1 id="overScore">0</h1>
+        <div class="kpis" id="kpis"></div>
+        <div class="row"><button id="againBtn" class="primary big" data-i18n="again">🔁 다시 달리기</button><button id="coachBtn2" class="ghost big" data-i18n="askCoach">🧢 AI 코칭 받기</button></div>
+      </div>
+    </section>
+  </div>
+
+  <div class="cards">
+    <div class="card">
+      <h3 data-i18n="courseTitle">🗺️ AI 코스 디자이너</h3>
+      <p class="muted" data-i18n="courseHelp">원하는 코스를 말하면 Gemini가 장애물 순서와 간격을 설계해요.</p>
+      <form id="courseForm" class="inrow"><input id="courseIn" maxlength="50" autocomplete="off" data-i18n-ph="coursePh" placeholder="예: 새 떼 주의보, 초보용 느긋한 코스"><button id="courseBtn" class="primary" data-i18n="design">설계</button></form>
+      <div id="courseInfo" class="info"></div>
+    </div>
+    <div class="card">
+      <h3 data-i18n="coachTitle">🧢 AI 러닝 코치</h3>
+      <div id="coach" class="coach muted" data-i18n="coachIdle">한 판 달리고 나면 점프 타이밍·실수 원인을 분석해 드려요.</div>
+      <button id="coachBtn" class="primary wide" data-i18n="askCoach">🧢 AI 코칭 받기</button>
+    </div>
+    <div class="card how">
+      <h3 data-i18n="howTitle">🎮 조작</h3>
+      <ul>
+        <li data-i18n="how1">📷 제자리 점프 → 점프 · 무릎 굽혀 앉기 → 숙이기</li>
+        <li data-i18n="how2">⌨️ Space / ↑ 점프(길게 누르면 더 높이) · ↓ 숙이기</li>
+        <li data-i18n="how3">📱 화면 탭 → 점프 · ⬇ 버튼 → 숙이기</li>
+        <li data-i18n="how4">🌵 선인장·회전초는 점프, 🦅 높이 나는 새는 숙이기, ⭐ 별 +50</li>
+      </ul>
+    </div>
+  </div>
+</main>
+
+<footer class="foot">
+  <span data-i18n="foot">API 키는 이 브라우저(localStorage)에만 저장되며 Google Gemini API 외 어디에도 전송되지 않습니다.</span>
+  <a href="https://github.com/djai32521/Dino_Jump" target="_blank" rel="noopener">GitHub</a>
+</footer>
+
+<dialog id="keyDlg">
+  <form method="dialog">
+    <h3 data-i18n="keyTitle">Gemini API 키 설정</h3>
+    <p class="muted" data-i18n="keyHelp">Google AI Studio(aistudio.google.com) → Get API key에서 무료로 발급받을 수 있습니다. 키가 없어도 게임은 그대로 플레이할 수 있어요.</p>
+    <label>API Key<input id="keyIn" type="password" placeholder="AIza..." autocomplete="off"></label>
+    <label><span data-i18n="model">모델</span>
+      <select id="modelSel">
+        <option value="gemini-4-neon" data-i18n="mNeon">gemini-4-neon — 기본 · 빠름</option>
+        <option value="gemini-4-carbon" data-i18n="mCarbon">gemini-4-carbon — 최고 성능</option>
+        <option value="gemini-helium" data-i18n="mHelium">gemini-helium — 가벼움</option>
+        <option value="custom" data-i18n="mCustom">직접 입력…</option>
+      </select>
+    </label>
+    <input id="modelCustom" class="custom" placeholder="model id" hidden>
+    <div class="row end"><button value="cancel" class="ghost" data-i18n="cancel">취소</button><button id="keySave" value="ok" class="primary" data-i18n="save">저장</button></div>
+  </form>
+</dialog>
+
+<div id="toast" class="toast"></div>
+<script src="i18n.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
